@@ -7,7 +7,8 @@ pygame.init()
 WINDOW_WIDTH, WINDOW_HEIGHT = 1280, 720
 display_surface = pygame.display.set_mode((WINDOW_WIDTH, WINDOW_HEIGHT))
 running = True
-direction = 1
+player_direction = pygame.math.Vector2()
+player_speed = 200
 pygame.display.set_caption('Space Shooter')
 clock = pygame.time.Clock()
 
@@ -28,11 +29,22 @@ star_surf = pygame.image.load(join('space shooter', 'images', 'star.png')).conve
 star_positions = [(random.randint(0, WINDOW_WIDTH), random.randint(0, WINDOW_HEIGHT)) for i in range(20)]
 
 while running:
-    clock.tick()
+    dt = clock.tick() / 1000
     # event loop
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
+        # if event.type == pygame.KEYDOWN and event.key == pygame.K_1:
+        #     print(1)
+        # if event.type == pygame.MOUSEMOTION:
+        #     player_rect.center = event.pos
+    
+    #input
+    keys = pygame.key.get_pressed()
+    player_direction.x = int(keys[pygame.K_RIGHT]) - int(keys[pygame.K_LEFT])
+    player_direction.y = int(keys[pygame.K_DOWN]) - int(keys[pygame.K_UP])
+    player_direction = player_direction.normalize() if player_direction else player_direction
+
     #draw the game
     display_surface.fill('darkgray')
     for pos in star_positions:
@@ -41,9 +53,8 @@ while running:
     display_surface.blit(laser_surf, laser_rect)
 
     #movement
-    player_rect.x += direction * 0.2
-    if player_rect.right > WINDOW_WIDTH or player_rect.left < 0:
-        direction *= -1
+    player_rect.center += player_direction * player_speed * dt
+
 
     display_surface.blit(player_surf, player_rect)
 
