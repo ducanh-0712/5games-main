@@ -3,6 +3,7 @@ from player import Player
 from sprites import *
 import random
 from pytmx.util_pygame import load_pygame
+from groups import AllSprites
 
 
 class Game:
@@ -14,23 +15,28 @@ class Game:
         self.running = True
 
         # groups
-        self.all_sprites = pygame.sprite.Group()
+        self.all_sprites = AllSprites()
         self.collision_sprites = pygame.sprite.Group()
 
         self.setup()
         
-        # sprites
-        self.player = Player((WINDOW_WIDTH / 2, WINDOW_HEIGHT / 2), self.all_sprites, self.collision_sprites)
-        for i in range (6):
-            x, y = random.randint(0, WINDOW_WIDTH), random.randint(0, WINDOW_HEIGHT)
-            w, h = random.randint(60, 100), random.randint(50, 100)
-            CollisionSprite((x, y), (w, h), (self.all_sprites, self.collision_sprites))
 
     def setup(self):
         map = load_pygame(join('Vampire survivor', 'data', 'maps', 'world.tmx'))
-        print(map)
 
-    def run(self):
+        for x, y, image in map.get_layer_by_name('Ground').tiles():
+            Sprite((x * TILE_SIZE, y * TILE_SIZE), image, self.all_sprites)
+        for obj in map.get_layer_by_name('Objects'):
+            CollisionSprite((obj.x, obj.y), obj.image, (self.all_sprites, self.collision_sprites))
+
+        for obj in map.get_layer_by_name('Collisions'):
+            CollisionSprite((obj.x, obj.y), pygame.Surface((obj.width, obj.height)), self.collision_sprites)
+       
+        for obj in map.get_layer_by_name('Entities'):
+            if obj.name == 'Player':
+                self.player = Player((obj.x, obj.y), self.all_sprites, self.collision_sprites)
+
+    def run(self): 
         while self.running:
   
             dt = self.clock.tick() / 1000
@@ -40,10 +46,8 @@ class Game:
                     self.running = False
             self.all_sprites.update(dt)
             #draw the game
-            self.display_surface.fill('#3a2e4f')
-
-
-            self.all_sprites.draw(self.display_surface)
+            self.display_surface.fill('black')
+            self.all_sprites.draw(self.player.rect.center)
             pygame.display.update()
         pygame.quit()
 
