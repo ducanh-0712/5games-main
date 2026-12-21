@@ -15,6 +15,11 @@ class Game:
         self.all_sprites = AllSprite()
         self.collision_sprites = pygame.sprite.Group()
         self.bullet_sprites = pygame.sprite.Group()
+        self.enemy_sprites = pygame.sprite.Group()
+
+        # bee timer
+        self.bee_event = pygame.event.custom_type()
+        pygame.time.set_timer(self.bee_event, 2000)
 
         self.load_assets()
         self.setup()
@@ -27,6 +32,14 @@ class Game:
 
         self.shoot_sound = pygame.mixer.Sound(path('audio', 'shoot.wav'))
         self.shoot_sound.set_volume(0.2)
+
+        self.bee_frames = import_folder('images', 'enemies', 'bee')
+        self.worm_frames = import_folder('images', 'enemies', 'worm')
+
+        self.impact_sound = pygame.mixer.Sound(path('audio', 'impact.ogg'))
+        self.music = pygame.mixer.Sound(path('audio', 'music.wav'))
+        self.music.set_volume(0.2)
+        self.music.play(loops= -1)
 
     def setup(self):
         ''' Setup everything in the game '''
@@ -50,11 +63,45 @@ class Game:
             if obj.name == 'Player':
                 self.player = Player((obj.x, obj.y), self.all_sprites, self.collision_sprites, self.player_frames, self.create_bullet)
 
+            if obj.name == 'Worm':
+                area = pygame.FRect(obj.x, obj.y, obj.width, obj.height)
+                Worm(self.worm_frames, area, (self.all_sprites, self.enemy_sprites))
+
     def create_bullet(self, pos, direction):
         x = pos[0] + direction * 34
         Bullet(self.bullet_surf, (x, pos[1]), direction, (self.all_sprites, self.bullet_sprites))
         Fire(self.fire_surf, self.all_sprites, self.player)
         self.shoot_sound.play()
+
+    def spawn_bee(self):
+        x = self.player.rect.centerx + WINDOW_WIDTH / 2 + 100
+        y = self.player.rect.centery + random.randint(-300, 300)
+
+        Bee(self.bee_frames, (x, y), (self.all_sprites, self.enemy_sprites), random.randint(300, 500))
+
+    def collisions(self):
+        # bullet vs enemies
+        for bullet in self.bullet_sprites:
+            hits = pygame.sprite.spritecollide(bullet, self.enemy_sprites, False, pygame.sprite.collide_mask)
+            if hits:
+                bullet.kill()
+                self.impact_sound.play()
+                for enemy in hits:
+                    enemy.remove(self.enemy_sprites)
+                    enemy.destroy()
+
+        # bullet vs wall
+        for bullet in self.bullet_sprites:
+            hit_wall = pygame.sprite.spritecollide(bullet, self.collision_sprites, False)
+            if hit_wall:
+                bullet.kill()
+                self.impact_sound.play()
+
+        # enemies vs player, or falling out of level
+        if pygame.sprite.spritecollide(self.player, self.enemy_sprites, False, pygame.sprite.collide_mask):
+            self.running = False
+        if self.player.rect.top > self.level_height:
+            self.running = False
 
     def run(self):
         while self.running:
@@ -63,9 +110,12 @@ class Game:
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     self.running = False 
+                if event.type == self.bee_event:
+                    self.spawn_bee()
             
             # update
             self.all_sprites.update(dt)
+            self.collisions()
 
             # draw 
             self.display_surface.fill(BG_COLOR)

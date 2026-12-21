@@ -1,5 +1,5 @@
 from settings import *
-
+import random
 
 # Drawing the Level onscreen
 class Sprite(pygame.sprite.Sprite):
@@ -37,10 +37,10 @@ class Player(pygame.sprite.Sprite):
         keys = pygame.key.get_pressed()
         self.direction.x = int(keys[pygame.K_RIGHT]) - int(keys[pygame.K_LEFT])
 
-        if keys[pygame.K_SPACE] and self.on_floor:
+        if keys[pygame.K_UP] and self.on_floor:
             self.velocity_y = -self.jump_speed
 
-        if keys[pygame.K_s] and self.can_shoot:
+        if keys[pygame.K_SPACE] and self.can_shoot:
             facing = -1 if self.flip else 1
             self.create_bullet(self.rect.center, facing)
             self.can_shoot = False
@@ -130,4 +130,73 @@ class Fire(Sprite):
         else:
             self.rect.midleft = self.player.rect.midright
         if pygame.time.get_ticks() - self.spawn_time > 100:
+            self.kill()
+
+
+class Enemy(pygame.sprite.Sprite):
+    def __init__(self, frames, pos, groups):
+        super().__init__(groups)
+        self.frames = frames
+        self.frame_index = 0
+        self.image = self.frames[0]
+        self.rect = self.image.get_frect(topleft = pos)
+        self.death_time = 0
+
+    def animate(self, dt):
+        self.frame_index += 10 * dt
+        self.image = self.frames[int(self.frame_index) % len(self.frames)]
+
+    def destroy(self):
+        self.death_time = pygame.time.get_ticks()
+        # white silhouette of the current frame
+        surf = pygame.mask.from_surface(self.image).to_surface()
+        surf.set_colorkey('black')
+        self.image = surf
+
+    def dying(self):
+        if self.death_time:
+            if pygame.time.get_ticks() - self.death_time >= 200:
+                self.kill()
+            return True
+        return False
+
+class Worm(Enemy):
+    def __init__(self, frames, area, groups):
+        super().__init__(frames, area.topleft, groups)
+        self.rect.bottomleft = area.bottomleft
+        self.area = area
+        self.direction = 1
+        self.speed = random.randint(160, 200)
+
+    def update(self, dt):
+        if self.dying(): return
+        self.rect.x += self.direction * self.speed * dt
+
+        # turn around at the edges of its Tiled rectangle
+        if self.rect.right >= self.area.right:
+            self.rect.right = self.area.right
+            self.rect.right = self.area.right
+            self.direction = -1
+        if self.rect.left <= self.area.left:
+            self.rect.left = self.area.left
+            self.direction = 1
+
+        self.animate(dt)
+        self.image = pygame.transform.flip(self.image, self.direction < 0, False)
+
+class Bee(Enemy):
+    def __init__(self, frames, pos, groups, speed):
+        super().__init__(frames, pos, groups)
+        self.speed = speed
+        self.amplitude = random.randint(200, 300)
+        self.frequency = random.randint(300, 600)
+        self.spawn_time = pygame.time.get_ticks()
+
+    def update(self, dt):
+        if self.dying(): return
+        self.rect.x -= self.speed * dt
+        self.rect.y += sin(pygame.time.get_ticks() / self.frequency) * self.amplitude * dt
+
+        self.animate(dt)
+        if pygame.time.get_ticks() - self.spawn_time > 10000:
             self.kill()
